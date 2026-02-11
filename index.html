@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
+<title>КОЛОНИЯ</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#080816;--bg2:#0e0e22;--bg3:#161633;--card:rgba(255,255,255,0.04);--border:rgba(255,255,255,0.07);--text:#F0F0FF;--text2:#8888AA;--text3:#555577;--accent:#8B5CF6;--green:#10B981;--red:#EF4444;--gold:#F59E0B;--cyan:#06B6D4;--pink:#EC4899;--radius:16px;--font:'Inter',system-ui,-apple-system,sans-serif;--safe-top:env(safe-area-inset-top,0px);--safe-bot:env(safe-area-inset-bottom,0px)}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;user-select:none}
+canvas#bgC{position:fixed;top:0;left:0;z-index:0;pointer-events:none}
+.app{max-width:480px;margin:0 auto;position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
+
+/* SCREENS */
+.screen{display:none;flex:1;flex-direction:column;padding:16px;padding-top:max(var(--safe-top),16px);padding-bottom:max(var(--safe-bot),16px)}
+.screen.active{display:flex;animation:fadeIn .3s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* LOBBY */
+.lobby{align-items:center;justify-content:center;text-align:center;gap:16px}
+.logo{font-size:48px;margin-bottom:4px}
+.title{font-size:28px;font-weight:900;letter-spacing:2px;background:linear-gradient(135deg,var(--accent),var(--pink),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.subtitle{font-size:11px;color:var(--text3);letter-spacing:3px;text-transform:uppercase}
+.lobby p{font-size:13px;color:var(--text2);line-height:1.6;max-width:300px}
+.input-wrap{width:100%;max-width:300px}
+.input-wrap input{width:100%;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;color:var(--text);font-size:15px;font-family:var(--font);outline:none;text-align:center}
+.input-wrap input:focus{border-color:var(--accent)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;border:none;cursor:pointer;font-family:var(--font);font-weight:700;transition:all .15s;outline:none;border-radius:50px;padding:14px 28px;font-size:14px;width:100%;max-width:300px}
+.btn:active{transform:scale(0.97)}
+.btn-primary{background:linear-gradient(135deg,var(--accent),#6366F1);color:#fff;box-shadow:0 4px 20px rgba(139,92,246,0.3)}
+.btn-secondary{background:var(--card);border:1px solid var(--border);color:var(--text)}
+.btn-gold{background:linear-gradient(135deg,var(--gold),#D97706);color:#fff}
+.btn-small{padding:10px 20px;font-size:12px;max-width:200px}
+.divider{display:flex;align-items:center;gap:12px;width:100%;max-width:300px;color:var(--text3);font-size:11px}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* ROOM */
+.room-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+.room-name{font-size:18px;font-weight:800;letter-spacing:1px}
+.room-day{font-size:12px;color:var(--text2);background:var(--card);border:1px solid var(--border);border-radius:20px;padding:4px 12px}
+.res-bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.res-chip{display:flex;align-items:center;gap:4px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:4px 10px;font-size:11px;font-weight:700}
+.res-dot{width:7px;height:7px;border-radius:50%}
+
+/* PLANET VIEW */
+.planet-view{flex:1;display:flex;flex-direction:column;gap:10px;overflow-y:auto;padding-bottom:80px;-webkit-overflow-scrolling:touch}
+.section-title{font-size:13px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:1.5px;margin-top:8px;margin-bottom:4px}
+.building-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;display:flex;gap:12px;align-items:center;transition:background .15s}
+.building-card:active{background:rgba(255,255,255,0.06)}
+.b-icon{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+.b-info{flex:1;min-width:0}
+.b-name{font-size:14px;font-weight:700}
+.b-desc{font-size:11px;color:var(--text2);margin-top:2px}
+.b-level{font-size:11px;color:var(--accent);font-weight:700;margin-top:3px}
+.b-action{padding:8px 14px;border-radius:10px;border:none;font-size:11px;font-weight:700;cursor:pointer;font-family:var(--font);flex-shrink:0;transition:all .15s}
+.b-action:active{transform:scale(0.95)}
+.b-action.build{background:rgba(139,92,246,0.15);color:var(--accent)}
+.b-action.ready{background:rgba(16,185,129,0.15);color:var(--green)}
+.b-action.locked{background:var(--card);color:var(--text3);cursor:default}
+
+/* CREW */
+.crew-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.crew-avatar{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800;color:#fff;flex-shrink:0}
+.crew-info{flex:1}
+.crew-name{font-size:14px;font-weight:700}
+.crew-role{font-size:11px;color:var(--text2)}
+.crew-contrib{font-size:12px;font-weight:700;color:var(--accent)}
+.online-dot{width:8px;height:8px;border-radius:50%;background:var(--green);flex-shrink:0}
+
+/* LOG */
+.log-item{padding:10px 0;border-bottom:1px solid var(--border);font-size:12px;color:var(--text2);line-height:1.5;display:flex;gap:8px}
+.log-item:last-child{border-bottom:none}
+.log-time{color:var(--text3);font-size:10px;flex-shrink:0;width:40px}
+
+/* BOTTOM NAV */
+.bot-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;display:flex;background:rgba(8,8,22,0.9);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid var(--border);padding:6px 8px max(var(--safe-bot),6px);z-index:50;gap:2px}
+.bot-nav.hidden{display:none}
+.nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:12px;border:none;background:transparent;color:var(--text3);font-size:9px;font-weight:600;cursor:pointer;font-family:var(--font);transition:all .15s}
+.nav-btn.active{color:var(--accent);background:rgba(139,92,246,0.08)}
+.nav-btn span{font-size:20px}
+
+/* INVITE MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.6);backdrop-filter:blur(6px);z-index:-1;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .25s}
+.modal-overlay.show{z-index:200;opacity:1;pointer-events:auto}
+.modal{background:var(--bg2);border-radius:20px 20px 0 0;width:100%;max-width:480px;padding:16px 20px max(var(--safe-bot),24px);animation:slideUp .3s ease}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.modal-handle{width:36px;height:4px;border-radius:2px;background:var(--text3);margin:0 auto 16px;opacity:.4}
+.modal h3{font-size:16px;font-weight:800;margin-bottom:12px;text-align:center}
+.invite-link{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;font-size:12px;color:var(--accent);word-break:break-all;text-align:center;margin-bottom:12px;font-family:monospace}
+.toast{position:fixed;top:max(var(--safe-top),12px);left:50%;transform:translateX(-50%) translateY(-100px);z-index:300;background:var(--bg3);border:1px solid var(--border);border-radius:14px;padding:10px 20px;font-size:12px;font-weight:600;transition:transform .3s;pointer-events:none;white-space:nowrap}
+.toast.show{transform:translateX(-50%) translateY(12px)}
+
+/* VOTE */
+.vote-card{background:linear-gradient(135deg,rgba(139,92,246,0.08),rgba(236,72,153,0.05));border:1px solid rgba(139,92,246,0.15);border-radius:16px;padding:16px;margin-bottom:10px;text-align:center}
+.vote-card h3{font-size:15px;font-weight:800;margin-bottom:4px}
+.vote-card p{font-size:12px;color:var(--text2);margin-bottom:12px}
+.vote-options{display:flex;gap:8px}
+.vote-btn{flex:1;padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:12px;font-weight:700;cursor:pointer;font-family:var(--font);transition:all .15s;display:flex;flex-direction:column;align-items:center;gap:4px}
+.vote-btn:active{transform:scale(0.97)}
+.vote-btn.voted{border-color:var(--accent);background:rgba(139,92,246,0.12)}
+.vote-btn .v-icon{font-size:22px}
+.vote-btn .v-count{font-size:10px;color:var(--text3)}
+
+/* EVENT BANNER */
+.event-banner{background:linear-gradient(135deg,rgba(245,158,11,0.1),rgba(239,68,68,0.05));border:1px solid rgba(245,158,11,0.2);border-radius:14px;padding:14px;margin-bottom:10px;display:flex;gap:10px;align-items:center}
+.event-banner .e-icon{font-size:28px;flex-shrink:0}
+.event-banner .e-text{font-size:12px;color:var(--text2);line-height:1.5}
+.event-banner .e-text strong{color:var(--text)}
+</style>
+</head>
+<body>
+<canvas id="bgC"></canvas>
+<div class="app">
+
+<!-- LOBBY SCREEN -->
+<div class="screen lobby active" id="scr-lobby">
+<div class="logo">🪐</div>
+<div class="title">КОЛОНИЯ</div>
+<div class="subtitle">кооперативная стратегия</div>
+<p>Стройте базу на далёкой планете вместе с друзьями. Каждый вносит вклад, решения принимаете голосованием.</p>
+<div class="input-wrap"><input type="text" id="player-name" placeholder="Ваше имя" maxlength="20"></div>
+<button class="btn btn-primary" id="btn-create">🚀 Создать колонию</button>
+<div class="divider">или</div>
+<div class="input-wrap"><input type="text" id="room-code" placeholder="Код комнаты" maxlength="10" style="text-transform:uppercase"></div>
+<button class="btn btn-secondary" id="btn-join">Присоединиться</button>
+</div>
+
+<!-- GAME SCREEN -->
+<div class="screen" id="scr-game">
+<div class="room-header">
+<div class="room-name" id="g-room-name">—</div>
+<div class="room-day" id="g-day">День 1</div>
+</div>
+<div class="res-bar" id="g-resources"></div>
+<div class="planet-view" id="g-content"></div>
+</div>
+
+</div>
+
+<!-- BOTTOM NAV -->
+<nav class="bot-nav hidden" id="bot-nav">
+<button class="nav-btn active" data-tab="base"><span>🏗</span>База</button>
+<button class="nav-btn" data-tab="crew"><span>👥</span>Экипаж</button>
+<button class="nav-btn" data-tab="vote"><span>🗳</span>Совет</button>
+<button class="nav-btn" data-tab="log"><span>📜</span>Журнал</button>
+<button class="nav-btn" data-tab="invite"><span>🔗</span>Друзья</button>
+</nav>
+
+<!-- INVITE MODAL -->
+<div class="modal-overlay" id="modal-invite">
+<div class="modal">
+<div class="modal-handle"></div>
+<h3>Пригласить друзей</h3>
+<p style="font-size:12px;color:var(--text2);text-align:center;margin-bottom:12px">Отправьте код или ссылку друзьям — они смогут присоединиться к вашей колонии</p>
+<div style="font-size:32px;font-weight:900;text-align:center;letter-spacing:6px;color:var(--accent);margin-bottom:12px" id="invite-code">—</div>
+<div class="invite-link" id="invite-link">—</div>
+<button class="btn btn-primary btn-small" style="margin:0 auto" id="btn-copy-invite">📋 Скопировать ссылку</button>
+<button class="btn btn-secondary btn-small" style="margin:8px auto 0" id="btn-share-tg">📨 Отправить в Telegram</button>
+<button class="btn btn-secondary btn-small" style="margin:8px auto 0" id="btn-close-invite">Закрыть</button>
+</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ BACKGROUND ============ */
+const bgC=document.getElementById('bgC'),bgCtx=bgC.getContext('2d');
+let bW,bH;function resizeBg(){bW=bgC.width=innerWidth;bH=bgC.height=innerHeight}
+resizeBg();addEventListener('resize',resizeBg);
+const stars=[];for(let i=0;i<200;i++)stars.push({x:Math.random(),y:Math.random(),s:Math.random()*1.2+0.3,t:Math.random()*6});
+let bgT=0;
+function drawBg(){bgT+=0.003;bgCtx.fillStyle='#080816';bgCtx.fillRect(0,0,bW,bH);for(const s of stars){const a=0.25+Math.sin(bgT*2+s.t)*0.2;bgCtx.beginPath();bgCtx.arc(s.x*bW,s.y*bH,s.s,0,Math.PI*2);bgCtx.fillStyle=`rgba(200,200,255,${a})`;bgCtx.fill()}requestAnimationFrame(drawBg)}
+drawBg();
+
+/* ============ HELPERS ============ */
+const $=id=>document.getElementById(id);
+function toast(m){const el=$('toast');el.textContent=m;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),2500)}
+function genCode(){const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let r='';for(let i=0;i<6;i++)r+=c[Math.floor(Math.random()*c.length)];return r}
+function getUserId(){try{if(window.Telegram?.WebApp?.initDataUnsafe?.user?.id)return'tg_'+window.Telegram.WebApp.initDataUnsafe.user.id}catch(e){}let id=localStorage.getItem('colony_uid');if(!id){id='u_'+Date.now();localStorage.setItem('colony_uid',id)}return id}
+function getUserName(){try{const u=window.Telegram?.WebApp?.initDataUnsafe?.user;if(u)return u.first_name||'Колонист'}catch(e){}return''}
+
+/* ============ GAME DATA ============ */
+const BUILDINGS=[
+{id:'hab',name:'Жилой модуль',icon:'🏠',desc:'Увеличивает вместимость колонии',color:'#8B5CF6',baseCost:{metal:10,energy:5},produces:{},maxLvl:5,perLvl:'+2 жителя'},
+{id:'mine',name:'Шахта',icon:'⛏',desc:'Добывает металл из породы',color:'#F59E0B',baseCost:{metal:8,energy:3},produces:{metal:3},maxLvl:5,perLvl:'+3 металла/день'},
+{id:'solar',name:'Солнечные панели',icon:'⚡',desc:'Генерирует энергию',color:'#06B6D4',baseCost:{metal:12,energy:0},produces:{energy:4},maxLvl:5,perLvl:'+4 энергии/день'},
+{id:'farm',name:'Теплица',icon:'🌱',desc:'Выращивает еду для колонистов',color:'#10B981',baseCost:{metal:10,energy:8},produces:{food:3},maxLvl:5,perLvl:'+3 еды/день'},
+{id:'lab',name:'Лаборатория',icon:'🔬',desc:'Исследует технологии',color:'#EC4899',baseCost:{metal:20,energy:15},produces:{science:2},maxLvl:3,perLvl:'+2 науки/день'},
+{id:'shield',name:'Щитовой купол',icon:'🛡',desc:'Защищает от метеоритов и бурь',color:'#6366F1',baseCost:{metal:30,energy:20,science:10},produces:{},maxLvl:3,perLvl:'+15% защиты'},
+{id:'comm',name:'Центр связи',icon:'📡',desc:'Открывает торговлю с Землёй',color:'#F97316',baseCost:{metal:25,energy:15,science:5},produces:{credits:2},maxLvl:3,perLvl:'+2 кредита/день'},
+{id:'dock',name:'Космопорт',icon:'🚀',desc:'Принимает поставки и новых колонистов',color:'#EF4444',baseCost:{metal:40,energy:25,science:15},produces:{},maxLvl:2,perLvl:'Новые возможности'}
+];
+
+const EVENTS=[
+{icon:'☄️',title:'Метеоритный дождь',text:'Осколки летят к базе!',effect:'damage',severity:'medium'},
+{icon:'🌪',title:'Пылевая буря',text:'Солнечные панели работают хуже',effect:'solar_down',severity:'light'},
+{icon:'📦',title:'Груз с Земли',text:'Корабль снабжения на орбите!',effect:'supply',severity:'good'},
+{icon:'🔬',title:'Научное открытие',text:'Лаборатория нашла аномалию',effect:'science_boost',severity:'good'},
+{icon:'👽',title:'Странный сигнал',text:'Неизвестная передача из глубокого космоса',effect:'mystery',severity:'neutral'},
+{icon:'⚠️',title:'Утечка кислорода',text:'Жилой модуль повреждён!',effect:'hab_damage',severity:'medium'},
+{icon:'🌟',title:'Полярное сияние',text:'Красивое зрелище поднимает мораль!',effect:'morale_boost',severity:'good'},
+{icon:'🏴‍☠️',title:'Космические мародёры',text:'Неизвестные корабли приближаются',effect:'raiders',severity:'hard'}
+];
+
+const VOTES=[
+{q:'Куда направить ресурсы?',options:[{text:'Оборона',icon:'🛡',effect:'defense'},{text:'Наука',icon:'🔬',effect:'science'},{text:'Добыча',icon:'⛏',effect:'mining'}]},
+{q:'Что делать с сигналом?',options:[{text:'Ответить',icon:'📡',effect:'respond'},{text:'Молчать',icon:'🤫',effect:'ignore'},{text:'Изучить',icon:'🔬',effect:'study'}]},
+{q:'Приоритет на сегодня?',options:[{text:'Строить',icon:'🏗',effect:'build'},{text:'Исследовать',icon:'🧭',effect:'explore'},{text:'Копить',icon:'💰',effect:'save'}]},
+{q:'Как встретить мародёров?',options:[{text:'Бой',icon:'⚔️',effect:'fight'},{text:'Переговоры',icon:'🤝',effect:'negotiate'},{text:'Прятаться',icon:'🏔',effect:'hide'}]}
+];
+
+const CREW_COLORS=['#8B5CF6','#EC4899','#06B6D4','#10B981','#F59E0B','#EF4444','#6366F1','#F97316'];
+
+/* ============ STATE ============ */
+const DB_KEY='colony_db';
+let S=null;
+
+function defaultState(code,creatorName,creatorId){
+return{
+roomCode:code,
+roomName:'Колония '+code,
+day:1,
+resources:{metal:30,energy:20,food:15,science:0,credits:0},
+buildings:{},
+players:[{id:creatorId,name:creatorName,color:CREW_COLORS[0],joined:Date.now(),contributions:0,online:true,role:'Командир'}],
+log:[{time:Date.now(),text:creatorName+' основал(а) колонию'}],
+votes:[],
+currentVote:null,
+currentEvent:null,
+morale:80,
+defense:10
+}}
+
+function loadState(){try{const d=JSON.parse(localStorage.getItem(DB_KEY));if(d&&d.roomCode){S=d;return true}}catch(e){}return false}
+function saveState(){localStorage.setItem(DB_KEY,JSON.stringify(S))}
+
+/* ============ SCREENS ============ */
+function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active')}
+
+/* ============ LOBBY ============ */
+function initLobby(){
+const tgName=getUserName();
+if(tgName)$('player-name').value=tgName;
+
+// Check URL params for room code
+try{
+const params=new URLSearchParams(window.location.search);
+const startParam=params.get('tgWebAppStartParam')||'';
+if(startParam.startsWith('room_')){
+const code=startParam.replace('room_','');
+$('room-code').value=code;
+}
+}catch(e){}
+
+// If already in a room, go to game
+if(loadState()){
+enterGame();
+return;
+}
+
+$('btn-create').addEventListener('click',createRoom);
+$('btn-join').addEventListener('click',joinRoom);
+}
+
+function createRoom(){
+const name=$('player-name').value.trim();
+if(!name){toast('Введите имя');return}
+const code=genCode();
+const uid=getUserId();
+S=defaultState(code,name,uid);
+saveState();
+enterGame();
+toast('🚀 Колония создана!');
+}
+
+function joinRoom(){
+const name=$('player-name').value.trim();
+const code=$('room-code').value.trim().toUpperCase();
+if(!name){toast('Введите имя');return}
+if(!code||code.length<4){toast('Введите код комнаты');return}
+
+// In real app, this would fetch from server
+// For demo, we simulate joining
+const uid=getUserId();
+if(loadState()&&S.roomCode===code){
+// Already in this room
+const exists=S.players.find(p=>p.id===uid);
+if(!exists){
+S.players.push({id:uid,name,color:CREW_COLORS[S.players.length%CREW_COLORS.length],joined:Date.now(),contributions:0,online:true,role:'Колонист'});
+addLog(name+' присоединился к колонии');
+saveState();
+}
+enterGame();
+return;
+}
+
+// New room (simulated — in production, load from server)
+S=defaultState(code,'Основатель','host_'+code);
+S.players.push({id:uid,name,color:CREW_COLORS[1],joined:Date.now(),contributions:0,online:true,role:'Колонист'});
+addLog(name+' присоединился к колонии');
+saveState();
+enterGame();
+toast('Вы в колонии '+code+'!');
+}
+
+/* ============ GAME ============ */
+let currentTab='base';
+
+function enterGame(){
+showScreen('scr-game');
+$('bot-nav').classList.remove('hidden');
+bindGameEvents();
+renderGame();
+}
+
+function bindGameEvents(){
+document.querySelectorAll('.nav-btn').forEach(btn=>{
+btn.addEventListener('click',()=>{
+const tab=btn.dataset.tab;
+if(tab==='invite'){openInvite();return}
+document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+btn.classList.add('active');
+currentTab=tab;
+renderGame();
+});
+});
+$('btn-copy-invite').addEventListener('click',copyInvite);
+$('btn-share-tg').addEventListener('click',shareTg);
+$('btn-close-invite').addEventListener('click',()=>$('modal-invite').classList.remove('show'));
+$('modal-invite').addEventListener('click',e=>{if(e.target===$('modal-invite'))$('modal-invite').classList.remove('show')});
+}
+
+function renderGame(){
+$('g-room-name').textContent=S.roomName;
+$('g-day').textContent='День '+S.day;
+renderResources();
+if(currentTab==='base')renderBase();
+else if(currentTab==='crew')renderCrew();
+else if(currentTab==='vote')renderVote();
+else if(currentTab==='log')renderLog();
+}
+
+function renderResources(){
+const r=S.resources;
+$('g-resources').innerHTML=
+`<div class="res-chip"><div class="res-dot" style="background:var(--gold)"></div>${r.metal} ⛏</div>`+
+`<div class="res-chip"><div class="res-dot" style="background:var(--cyan)"></div>${r.energy} ⚡</div>`+
+`<div class="res-chip"><div class="res-dot" style="background:var(--green)"></div>${r.food} 🌱</div>`+
+`<div class="res-chip"><div class="res-dot" style="background:var(--pink)"></div>${r.science} 🔬</div>`+
+`<div class="res-chip"><div class="res-dot" style="background:var(--accent)"></div>${S.morale}% 😊</div>`;
+}
+
+/* ============ BASE TAB ============ */
+function renderBase(){
+const el=$('g-content');
+let html='';
+
+// Current event
+if(S.currentEvent){
+const ev=S.currentEvent;
+html+=`<div class="event-banner"><div class="e-icon">${ev.icon}</div><div class="e-text"><strong>${ev.title}</strong><br>${ev.text}</div></div>`;
+}
+
+html+=`<div class="section-title">Строения</div>`;
+
+for(const b of BUILDINGS){
+const lvl=S.buildings[b.id]||0;
+const cost=getBuildCost(b,lvl);
+const canBuild=lvl<b.maxLvl&&canAfford(cost);
+const maxed=lvl>=b.maxLvl;
+
+let costText=Object.entries(cost).map(([k,v])=>{
+const icons={metal:'⛏',energy:'⚡',food:'🌱',science:'🔬',credits:'💰'};
+return v+(icons[k]||'');
+}).join(' ');
+
+let actionClass=maxed?'ready':canBuild?'build':'locked';
+let actionText=maxed?'МАКС':canBuild?costText:'⛔ '+costText;
+
+html+=`<div class="building-card" ${canBuild?'data-build="'+b.id+'"':''}>
+<div class="b-icon" style="background:${b.color}18">${b.icon}</div>
+<div class="b-info">
+<div class="b-name">${b.name}</div>
+<div class="b-desc">${b.desc}</div>
+<div class="b-level">${lvl>0?'Ур. '+lvl+' · '+b.perLvl:'Не построено'}</div>
+</div>
+<div class="b-action ${actionClass}">${actionText}</div>
+</div>`;
+}
+
+// Next day button
+html+=`<div style="margin-top:16px"><button class="btn btn-gold" id="btn-next-day">⏭ Следующий день</button></div>`;
+
+el.innerHTML=html;
+
+// Bind build buttons
+el.querySelectorAll('[data-build]').forEach(card=>{
+card.addEventListener('click',()=>buildAction(card.dataset.build));
+});
+
+const ndBtn=$('btn-next-day');
+if(ndBtn)ndBtn.addEventListener('click',nextDay);
+}
+
+function getBuildCost(b,currentLvl){
+const mult=1+currentLvl*0.5;
+const cost={};
+for(const [k,v] of Object.entries(b.baseCost)){
+cost[k]=Math.ceil(v*mult);
+}
+return cost;
+}
+
+function canAfford(cost){
+for(const [k,v] of Object.entries(cost)){
+if((S.resources[k]||0)<v)return false;
+}
+return true;
+}
+
+function buildAction(bId){
+const b=BUILDINGS.find(x=>x.id===bId);
+if(!b)return;
+const lvl=S.buildings[b.id]||0;
+const cost=getBuildCost(b,lvl);
+if(!canAfford(cost)){toast('Не хватает ресурсов');return}
+
+for(const [k,v] of Object.entries(cost)){
+S.resources[k]-=v;
+}
+S.buildings[b.id]=(S.buildings[b.id]||0)+1;
+
+const uid=getUserId();
+const player=S.players.find(p=>p.id===uid);
+if(player)player.contributions++;
+
+addLog((player?player.name:'Кто-то')+' построил '+b.name+' (ур.'+S.buildings[b.id]+')');
+saveState();
+renderGame();
+toast(b.icon+' '+b.name+' улучшен!');
+}
+
+/* ============ NEXT DAY ============ */
+function nextDay(){
+S.day++;
+
+// Production
+for(const b of BUILDINGS){
+const lvl=S.buildings[b.id]||0;
+if(lvl>0&&b.produces){
+for(const [k,v] of Object.entries(b.produces)){
+S.resources[k]=(S.resources[k]||0)+v*lvl;
+}
+}
+}
+
+// Food consumption
+const pop=S.players.length+(S.buildings.hab||0)*2;
+const foodNeeded=Math.ceil(pop*1.5);
+S.resources.food-=foodNeeded;
+if(S.resources.food<0){
+S.morale=Math.max(0,S.morale-10);
+S.resources.food=0;
+addLog('⚠️ Нехватка еды! Мораль упала.');
+}
+
+// Random event
+if(Math.random()<0.4){
+const ev=EVENTS[Math.floor(Math.random()*EVENTS.length)];
+S.currentEvent=ev;
+applyEvent(ev);
+addLog(ev.icon+' '+ev.title+': '+ev.text);
+}else{
+S.currentEvent=null;
+}
+
+// New vote every 3 days
+if(S.day%3===0){
+const v=VOTES[Math.floor(Math.random()*VOTES.length)];
+S.currentVote={...v,votes:{},resolved:false};
+addLog('🗳 Новое голосование: '+v.q);
+}
+
+addLog('☀️ Наступил день '+S.day);
+saveState();
+renderGame();
+toast('☀️ День '+S.day);
+}
+
+function applyEvent(ev){
+switch(ev.effect){
+case'damage':
+const shield=S.buildings.shield||0;
+const dmg=Math.max(0,15-shield*5);
+S.resources.metal=Math.max(0,S.resources.metal-dmg);
+if(dmg>0)addLog('Потеряно '+dmg+' металла от метеоритов');
+break;
+case'solar_down':
+S.resources.energy=Math.max(0,S.resources.energy-5);
+addLog('−5 энергии из-за бури');
+break;
+case'supply':
+S.resources.metal+=15;S.resources.food+=10;
+addLog('+15 металла, +10 еды из поставки');
+break;
+case'science_boost':
+S.resources.science+=8;
+addLog('+8 науки от открытия');
+break;
+case'hab_damage':
+S.resources.energy=Math.max(0,S.resources.energy-8);
+S.morale=Math.max(0,S.morale-5);
+addLog('−8 энергии, −5 морали от утечки');
+break;
+case'morale_boost':
+S.morale=Math.min(100,S.morale+10);
+addLog('+10 морали!');
+break;
+case'raiders':
+const def=S.defense+(S.buildings.shield||0)*15;
+if(def>30){addLog('Мародёры отступили! Щиты держат.')}
+else{S.resources.credits=Math.max(0,S.resources.credits-10);S.resources.metal=Math.max(0,S.resources.metal-10);addLog('Мародёры украли ресурсы!')}
+break;
+case'mystery':
+addLog('Сигнал записан. Лаборатория изучает...');
+if(S.buildings.lab)S.resources.science+=5;
+break;
+}
+}
+
+/* ============ CREW TAB ============ */
+function renderCrew(){
+const el=$('g-content');
+let html=`<div class="section-title">Экипаж · ${S.players.length} чел.</div>`;
+for(const p of S.players){
+html+=`<div class="crew-card">
+<div class="crew-avatar" style="background:${p.color}">${(p.name||'?')[0].toUpperCase()}</div>
+<div class="crew-info">
+<div class="crew-name">${p.name}</div>
+<div class="crew-role">${p.role} · вклад: ${p.contributions}</div>
+</div>
+<div class="online-dot"></div>
+</div>`;
+}
+html+=`<div style="margin-top:12px;text-align:center"><button class="btn btn-secondary btn-small" style="margin:0 auto" id="btn-invite-crew">🔗 Пригласить друзей</button></div>`;
+el.innerHTML=html;
+const invBtn=$('btn-invite-crew');
+if(invBtn)invBtn.addEventListener('click',openInvite);
+}
+
+/* ============ VOTE TAB ============ */
+function renderVote(){
+const el=$('g-content');
+let html='';
+
+if(S.currentVote&&!S.currentVote.resolved){
+const v=S.currentVote;
+const uid=getUserId();
+const myVote=v.votes[uid]||null;
+html+=`<div class="vote-card">
+<h3>🗳 ${v.q}</h3>
+<p>Голосуйте всей командой — побеждает большинство</p>
+<div class="vote-options">`;
+for(const opt of v.options){
+const count=Object.values(v.votes).filter(x=>x===opt.effect).length;
+const isVoted=myVote===opt.effect;
+html+=`<div class="vote-btn ${isVoted?'voted':''}" data-vote="${opt.effect}">
+<div class="v-icon">${opt.icon}</div>
+<div>${opt.text}</div>
+<div class="v-count">${count} гол.</div>
+</div>`;
+}
+html+=`</div></div>`;
+
+// Resolve button
+const totalVotes=Object.keys(v.votes).length;
+if(totalVotes>=S.players.length){
+html+=`<button class="btn btn-primary btn-small" style="margin:0 auto" id="btn-resolve-vote">Подвести итоги</button>`;
+}
+}else if(S.currentVote&&S.currentVote.resolved){
+html+=`<div class="vote-card"><h3>✅ Решение принято</h3><p>${S.currentVote.result||'Голосование завершено'}</p></div>`;
+}else{
+html+=`<div style="text-align:center;padding:40px;color:var(--text3)"><div style="font-size:40px;margin-bottom:12px">🗳</div><p>Нет активных голосований.<br>Новое появится через ${3-S.day%3} дн.</p></div>`;
+}
+
+// Past decisions
+html+=`<div class="section-title" style="margin-top:16px">Принципы колонии</div>
+<div style="font-size:12px;color:var(--text2);line-height:1.8">
+👥 Каждый имеет один голос<br>
+🏗 Строить может любой участник<br>
+🗳 Стратегические решения — голосованием<br>
+⚡ Ресурсы общие, цель общая
+</div>`;
+
+el.innerHTML=html;
+
+// Bind vote buttons
+el.querySelectorAll('[data-vote]').forEach(btn=>{
+btn.addEventListener('click',()=>castVote(btn.dataset.vote));
+});
+
+const resolveBtn=$('btn-resolve-vote');
+if(resolveBtn)resolveBtn.addEventListener('click',resolveVote);
+}
+
+function castVote(effect){
+if(!S.currentVote||S.currentVote.resolved)return;
+const uid=getUserId();
+S.currentVote.votes[uid]=effect;
+const player=S.players.find(p=>p.id===uid);
+addLog((player?player.name:'Кто-то')+' проголосовал');
+saveState();
+renderVote();
+toast('Голос принят!');
+}
+
+function resolveVote(){
+if(!S.currentVote)return;
+const counts={};
+for(const v of Object.values(S.currentVote.votes)){
+counts[v]=(counts[v]||0)+1;
+}
+const winner=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];
+if(!winner){S.currentVote.resolved=true;saveState();renderVote();return}
+
+const winEffect=winner[0];
+const winOpt=S.currentVote.options.find(o=>o.effect===winEffect);
+
+// Apply effect
+switch(winEffect){
+case'defense':S.defense+=10;S.currentVote.result='Усилена оборона (+10 защиты)';break;
+case'science':S.resources.science+=10;S.currentVote.result='Научный прорыв (+10 науки)';break;
+case'mining':S.resources.metal+=10;S.currentVote.result='Усиленная добыча (+10 металла)';break;
+case'respond':S.resources.science+=5;S.currentVote.result='Ответили на сигнал (+5 науки)';break;
+case'ignore':S.morale+=5;S.currentVote.result='Решили промолчать (+5 морали)';break;
+case'study':S.resources.science+=8;S.currentVote.result='Изучили сигнал (+8 науки)';break;
+case'build':S.resources.metal+=5;S.resources.energy+=5;S.currentVote.result='Фокус на стройке (+5 металла, +5 энергии)';break;
+case'explore':S.resources.science+=5;S.resources.food+=5;S.currentVote.result='Исследование окрестностей (+5 науки, +5 еды)';break;
+case'save':Object.keys(S.resources).forEach(k=>S.resources[k]+=2);S.currentVote.result='Экономия по всем фронтам (+2 ко всему)';break;
+case'fight':if(S.defense>20){S.resources.credits+=15;S.currentVote.result='Победа! Трофеи (+15 кредитов)'}else{S.resources.metal=Math.max(0,S.resources.metal-10);S.currentVote.result='Поражение... (−10 металла)'}break;
+case'negotiate':S.resources.credits+=5;S.currentVote.result='Перемирие (+5 кредитов)';break;
+case'hide':S.morale-=5;S.currentVote.result='Отсиделись (−5 морали)';break;
+}
+
+S.currentVote.resolved=true;
+addLog('🗳 Решение: '+(winOpt?winOpt.text:'—')+'. '+S.currentVote.result);
+saveState();
+renderVote();
+renderResources();
+toast('Решение принято!');
+}
+
+/* ============ LOG TAB ============ */
+function renderLog(){
+const el=$('g-content');
+if(!S.log.length){el.innerHTML='<div style="text-align:center;padding:40px;color:var(--text3)">Журнал пуст</div>';return}
+el.innerHTML=`<div class="section-title">Журнал колонии</div>`+
+[...S.log].reverse().map(l=>{
+const d=new Date(l.time);
+const t=d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0');
+return`<div class="log-item"><div class="log-time">${t}</div><div>${l.text}</div></div>`;
+}).join('');
+}
+
+function addLog(text){
+S.log.push({time:Date.now(),text});
+if(S.log.length>50)S.log=S.log.slice(-50);
+}
+
+/* ============ INVITE ============ */
+function openInvite(){
+const code=S.roomCode;
+$('invite-code').textContent=code;
+const botUsername='mycolony_bot'; // Replace with actual bot username
+const link=`https://t.me/${botUsername}/app?startapp=room_${code}`;
+$('invite-link').textContent=link;
+$('modal-invite').classList.add('show');
+}
+
+function copyInvite(){
+const code=S.roomCode;
+const botUsername='mycolony_bot';
+const link=`https://t.me/${botUsername}/app?startapp=room_${code}`;
+try{
+navigator.clipboard.writeText('Присоединяйся к моей колонии! Код: '+code+'\n'+link);
+toast('Ссылка скопирована!');
+}catch(e){toast('Код: '+code)}
+}
+
+function shareTg(){
+const code=S.roomCode;
+const botUsername='mycolony_bot';
+const link=`https://t.me/${botUsername}/app?startapp=room_${code}`;
+const text=encodeURIComponent('Присоединяйся к моей космической колонии! 🪐\nКод: '+code);
+try{
+if(window.Telegram?.WebApp){
+window.Telegram.WebApp.switchInlineQuery('Присоединяйся к колонии '+code+'!', ['users']);
+}else{
+window.open('https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+text,'_blank');
+}
+}catch(e){
+window.open('https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+text,'_blank');
+}
+}
+
+/* ============ TELEGRAM INIT ============ */
+try{
+if(window.Telegram?.WebApp){
+window.Telegram.WebApp.ready();
+window.Telegram.WebApp.expand();
+window.Telegram.WebApp.setHeaderColor('#080816');
+window.Telegram.WebApp.setBackgroundColor('#080816');
+}
+}catch(e){}
+
+/* ============ START ============ */
+initLobby();
+</script>
+</body>
+</html>
+
